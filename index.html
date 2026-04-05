@@ -497,7 +497,7 @@
   </div>
 
   <div id="message"></div>
-  <div id="hint">左鍵翻開 · 右鍵插旗 · 左+右同時按 = Chord展開</div>
+<div id="hint">左鍵翻開 · 右鍵插旗 · 左+右同時按 = Chord展開 · 手機：點擊翻開 · 長按插旗</div>
 </div>
 
 <script>
@@ -1006,6 +1006,72 @@ document.getElementById('board').addEventListener('mouseleave', () => {
 
 document.getElementById('board').addEventListener('contextmenu', e => e.preventDefault());
 document.getElementById('new-game-btn').addEventListener('click', initGame);
+
+// ══════════════════════════════════════
+//  觸控事件（手機支援）
+// ══════════════════════════════════════
+let touchTimer = null;
+let touchMoved = false;
+
+document.getElementById('board').addEventListener('touchstart', (e) => {
+  if (gameOver) return;
+  const el = e.target.closest('.cell');
+  if (!el) return;
+  e.preventDefault();
+
+  touchMoved = false;
+  const r = +el.dataset.r, c = +el.dataset.c;
+
+  // 長按 500ms → 插旗
+  touchTimer = setTimeout(() => {
+    if (touchMoved) return;
+    if (board[r][c].revealed) return;
+    board[r][c].flagged = !board[r][c].flagged;
+    flagCount += board[r][c].flagged ? 1 : -1;
+    document.getElementById('flag-count').textContent = flagCount;
+    refreshCell(r, c, false);
+
+    // 震動回饋（若裝置支援）
+    if (navigator.vibrate) navigator.vibrate(50);
+
+    touchTimer = null;
+  }, 500);
+
+}, { passive: false });
+
+document.getElementById('board').addEventListener('touchend', (e) => {
+  if (gameOver) return;
+  const el = e.target.closest('.cell');
+  if (!el) return;
+  e.preventDefault();
+
+  // 如果長按計時器還在 → 是短按（翻開格子）
+  if (touchTimer) {
+    clearTimeout(touchTimer);
+    touchTimer = null;
+
+    if (touchMoved) return;
+    const r = +el.dataset.r, c = +el.dataset.c;
+    if (board[r][c].flagged || board[r][c].revealed) return;
+
+    if (firstClick) {
+      firstClick = false;
+      placeMines(r, c);
+      startTimer();
+    }
+    revealCell(r, c);
+    if (!gameOver && checkWin()) endGame(true);
+  }
+
+}, { passive: false });
+
+document.getElementById('board').addEventListener('touchmove', (e) => {
+  touchMoved = true;
+  if (touchTimer) {
+    clearTimeout(touchTimer);
+    touchTimer = null;
+  }
+}, { passive: true });
 
 initGame();
 </script>
